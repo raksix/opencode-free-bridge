@@ -214,11 +214,11 @@ async function handleFreeCompletion(req, res, body) {
     const tokens = reply.text.match(/.{1,30}/gs) || [reply.text];
     for (const t of tokens) sseWrite(res, { id: completionId, object: 'chat.completion.chunk', created, model: body.model, choices: [{ index: 0, delta: { content: t }, finish_reason: null }] });
     sseWrite(res, { id: completionId, object: 'chat.completion.chunk', created, model: body.model, choices: [{ index: 0, delta: {}, finish_reason: reply.finish || 'stop' }] });
-    sseWrite(res, '[DONE]');
+    res.write('data: [DONE]\n\n');
     res.end();
   } catch (e) {
     sseWrite(res, { error: { message: String(e.message || e) } });
-    sseWrite(res, '[DONE]');
+    res.write('data: [DONE]\n\n');
     res.end();
   }
 }
