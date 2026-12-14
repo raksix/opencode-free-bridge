@@ -35,12 +35,17 @@ you can drop it into anything that speaks OpenAI.
 
 All served by OpenCode Zen, no API key, no quota from your side:
 
-| ID                                | Context | Max output | Notes                      |
-| --------------------------------- | ------- | ---------- | -------------------------- |
-| `big-pickle`                      | 200K    | 32K        | reasoning                  |
-| `hy3-free`                        | 190K    | 64K        | reasoning                  |
-| `mimo-v2.5-free`                  | 200K    | 32K        | reasoning, audio/image in  |
-| `muse-spark-1.2-contributor-free` | 1.0M    | 131K       | reasoning, multimodal (in) |
+| ID                         | Context | Max output |
+| -------------------------- | ------- | ---------- |
+| `big-pickle`               | 200K    | 32K        |
+| `deepseek-v4.1-flash-free` | 200K    | 32K        |
+| `flint-v1.1-free`          | 200K    | 32K        |
+| `hy4-flash-free`           | 190K    | 64K        |
+| `mimo-v2.6-flash-free`     | 200K    | 32K        |
+| `muse-ember-1.1-free`      | 1.0M    | 131K       |
+| `subq-savant-1.4-free`     | 200K    | 32K        |
+| `iceman-free`              | 200K    | 32K        |
+| `nemotron-3.5-lightning-free` | 200K | 32K        |
 
 ## Install
 
@@ -55,7 +60,7 @@ sudo install -m 0755 <(curl -fsSL https://raw.githubusercontent.com/raksix/openc
 ## Run
 
 ```bash
-cp .env.example .env   # optional — defaults work for a local `opencode serve`
+cp .env.example .env   # set OPENCODE_SERVER_PASSWORD (openssl rand -hex 24) — required by the v2 upstream
 opencode-free-bridge start     # starts opencode serve :4577 + bridge :5577
 opencode-free-bridge status    # ports + health
 opencode-free-bridge logs      # tail both logs
@@ -72,6 +77,7 @@ required** — the bridge only talks to a local `opencode serve` upstream.
 | ------------------- | ----------------------------- | -------------------------------------- |
 | `PORT`              | `5577`                        | Bridge listen port (loopback only)     |
 | `OPENCODE_UPSTREAM` | `http://127.0.0.1:4577`       | `opencode serve` base URL              |
+| `OPENCODE_SERVER_PASSWORD` | *(unset)*          | Basic-auth password for the v2 upstream; the launcher loads it from `.env` (`openssl rand -hex 24`) |
 
 ### systemd (auto-start on boot)
 
@@ -89,7 +95,7 @@ sudo systemctl enable --now opencode-free-bridge.service
 curl -s http://127.0.0.1:5577/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{
-    "model": "mimo-v2.5-free",
+    "model": "mimo-v2.6-flash-free",
     "messages": [{"role":"user","content":"2+2=? Number only."}],
     "max_tokens": 20
   }'
@@ -111,7 +117,7 @@ from openai import OpenAI
 client = OpenAI(base_url="http://127.0.0.1:5577/v1", api_key="not-needed")
 
 resp = client.chat.completions.create(
-    model="mimo-v2.5-free",
+    model="mimo-v2.6-flash-free",
     messages=[{"role": "user", "content": "Say hi in one word."}],
 )
 print(resp.choices[0].message.content)
@@ -137,7 +143,7 @@ const client = new OpenAI({
   apiKey: "not-needed",
 });
 const r = await client.chat.completions.create({
-  model: "hy3-free",
+  model: "hy4-flash-free",
   messages: [{ role: "user", content: "hello" }],
 });
 console.log(r.choices[0].message.content);
@@ -161,8 +167,9 @@ console.log(r.choices[0].message.content);
 | `scripts/opencode-free-bridge`        | Launcher — boots `opencode serve` + the bridge, writes pid files, health |
 | `scripts/opencode-free-bridge.service`| systemd unit for boot-time autostart                                    |
 
-The bridge keeps a single `opencode` session in-process and reuses it across
-requests, so each `/v1/chat/completions` call costs one POST upstream.
+Each completion creates a fresh `opencode` session pinned to the requested
+model (v2 `POST /api/session`), enqueues the prompt, then polls
+`GET /api/session/:id/message` until the assistant reply completes.
 
 ## License
 

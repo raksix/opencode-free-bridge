@@ -14,6 +14,15 @@ OC_LOG="/var/log/opencode-serve.log"
 
 mkdir -p "$(dirname "$BRIDGE_LOG")" "$(dirname "$OC_LOG")"
 
+# Load bridge secrets (OPENCODE_SERVER_PASSWORD for the v2 upstream) so both
+# `opencode serve` and the bridge inherit them. .env is gitignored, mode 600.
+if [ -f "${BRIDGE_DIR}/.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . "${BRIDGE_DIR}/.env"
+  set +a
+fi
+
 start() {
   # 1) opencode serve (headless)
   if ss -ltn 2>/dev/null | grep -q ":${OC_PORT} "; then
